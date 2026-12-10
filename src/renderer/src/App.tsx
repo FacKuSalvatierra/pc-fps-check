@@ -4,7 +4,9 @@ import type { Resolution } from "@shared/types";
 import { buildPlan } from "@shared/recommendations";
 import { getBundled, searchBundled } from "@shared/games";
 import type { GameDetails, GameSummary, HardwareProfile, HistoryEntry } from "@shared/types";
-import { PC_HIGH, PC_MID, PC_RED, PC_YELLOW, SAMPLE_HISTORY, previewMode, type PreviewMode } from "./fixtures";
+import { isSharedGraphics } from "@shared/match";
+import { appReleasesUrl, appVersion, type UpdateSnapshot } from "@shared/updateFeed";
+import { PC_HIGH, PC_MID, PC_NOTEBOOK, PC_RED, PC_YELLOW, SAMPLE_HISTORY, previewMode, type PreviewMode } from "./fixtures";
 import { SCAN_STEPS, EmptySearch, GameSearch, HardwarePanel, IdleScreen, LogoMark, ResultView, ScanButton, ScanningScreen } from "./ui";
 
 const HW_KEY = "fps-check-hardware";
@@ -44,6 +46,7 @@ function previewHardware(mode: PreviewMode): HardwareProfile | null {
   if (mode === "verde") return PC_HIGH;
   if (mode === "amarillo") return PC_YELLOW;
   if (mode === "rojo") return PC_RED;
+  if (mode === "notebook") return PC_NOTEBOOK;
   return null;
 }
 
@@ -52,11 +55,11 @@ export function App() {
   const [phase, setPhase] = useState<"idle" | "scanning" | "ready" | "error">(preview === "scanning" ? "scanning" : preview === "scan" ? "idle" : "ready");
   const [step, setStep] = useState(preview === "scanning" ? 2 : 0);
   const [hardware, setHardware] = useState<HardwareProfile | null>(preview ? previewHardware(preview) : null);
-  const [history, setHistory] = useState<HistoryEntry[]>(preview && preview !== "scan" && preview !== "scanning" ? SAMPLE_HISTORY : []);
-  const [query, setQuery] = useState(preview === "verde" || preview === "amarillo" || preview === "rojo" ? "Cyberpunk 2077" : "");
+  const [history, setHistory] = useState<HistoryEntry[]>(preview && preview !== "scan" && preview !== "scanning" && preview !== "notebook" ? SAMPLE_HISTORY : []);
+  const [query, setQuery] = useState(preview === "notebook" ? "Fortnite" : preview === "verde" || preview === "amarillo" || preview === "rojo" ? "Cyberpunk 2077" : "");
   const [hits, setHits] = useState<GameSummary[]>([]);
   const [suggestOpen, setSuggestOpen] = useState(false);
-  const [game, setGame] = useState<GameDetails | null>(preview === "verde" || preview === "amarillo" || preview === "rojo" ? getBundled("cyberpunk") : null);
+  const [game, setGame] = useState<GameDetails | null>(preview === "notebook" ? getBundled("fortnite") : preview === "verde" || preview === "amarillo" || preview === "rojo" ? getBundled("cyberpunk") : null);
   const [booted, setBooted] = useState(Boolean(preview));
   const [error, setError] = useState("");
   const [browserDemo, setBrowserDemo] = useState(false);
@@ -141,9 +144,13 @@ export function App() {
       cpuModel: hardware.cpu.model,
       gpuModel: gpu?.model ?? "",
       ramGb: hardware.ram.totalGb,
-      vramGb: gpu?.vramMb ? Math.round((gpu.vramMb / 1024) * 10) / 10 : null,
+      vramGb: gpu && !isSharedGraphics(gpu.dedicated, gpu.vramMb) && gpu.vramMb ? Math.round((gpu.vramMb / 1024) * 10) / 10 : null,
+      vramShared: gpu ? isSharedGraphics(gpu.dedicated, gpu.vramMb) : false,
       hasSsd: hardware.disks.length === 0 || hardware.disks.some((disk) => disk.kind !== "HDD"),
       display: displayOf(hardware),
+      cpuCores: hardware.cpu.cores,
+      cpuThreads: hardware.cpu.threads,
+      cpuGhz: hardware.cpu.boostGhz ?? hardware.cpu.baseGhz,
       cpuId: cpuId || null,
       gpuId: gpuId || null,
       requirementCpuId: reqCpuId || null,
@@ -187,6 +194,28 @@ export function App() {
   }
 
   const screen = phase === "scanning" ? "scanning" : phase === "idle" ? "scan" : game ? "result" : "pc";
+  const [update, setUpdate] = useState<UpdateSnapshot>({ currentVersion: appVersion, phase: "idle", releasesUrl: appReleasesUrl });
+  const [updateOpen, setUpdateOpen] = useState(false);
+
+  useEffect(() => {
+    if (!window.fpsCheck) return;
+    void window.fpsCheck.getUpdate().then(setUpdate);
+    window.fpsCheck.onUpdate(setUpdate);
+  }, []);
+
+  async function checkUpdates() {
+    setUpdateOpen(true);
+    if (!window.fpsCheck) {
+      setUpdate({
+        currentVersion: appVersion,
+        phase: "unsupported",
+        releasesUrl: appReleasesUrl,
+        message: "Las actualizaciones automáticas funcionan en la app instalada. El portable no se actualiza solo.",
+      });
+      return;
+    }
+    setUpdate(await window.fpsCheck.checkForUpdates());
+  }
 
   return (
     <div className="app" data-ready={booted ? "true" : "false"} data-screen={screen}>
@@ -194,12 +223,45 @@ export function App() {
         <div className="brand">
           <LogoMark />
           <div>
-            <h1><span>FPS</span> Check</h1>
+            <h1><span>FPS</span> Check <em className="version">v{update.currentVersion}</em></h1>
             <p>Estimación para tu PC. No es un benchmark.</p>
           </div>
         </div>
-        <ScanButton busy={phase === "scanning"} onClick={() => void runScan()} />
+        <div className="top-actions">
+          <button className="update-btn" type="button" onClick={() => void checkUpdates()}>Buscar actualizaciones</button>
+          <ScanButton busy={phase === "scanning"} onClick={() => void runScan()} />
+        </div>
       </header>
+      {(update.phase === "available" || update.phase === "ready") && !updateOpen ? (
+        <p className="banner">Hay una versión nueva{update.latestVersion ? ` (${update.latestVersion})` : ""}. <button className="update-btn" type="button" onClick={() => setUpdateOpen(true)}>Ver</button></p>
+      ) : null}
+      {updateOpen ? (
+        <section className="update-panel">
+          <h3>Actualizaciones</h3>
+          <p className="note">Versión instalada: v{update.currentVersion}</p>
+          {update.phase === "checking" ? <p className="note">Buscando…</p> : null}
+          {update.phase === "none" ? <p className="note">Ya tenés la última versión.</p> : null}
+          {update.phase === "portable" || update.phase === "unsupported" ? (
+            <p className="note">{update.message} <a href={update.releasesUrl}>Abrir la página de releases</a></p>
+          ) : null}
+          {update.phase === "error" ? <p className="error">{update.message}</p> : null}
+          {(update.phase === "available" || update.phase === "downloading" || update.phase === "ready") && update.latestVersion ? (
+            <>
+              <p className="note">Versión nueva: v{update.latestVersion}</p>
+              {update.notes ? <p className="note">{update.notes}</p> : null}
+            </>
+          ) : null}
+          {update.phase === "downloading" ? (
+            <div className="progress" aria-valuenow={update.percent ?? 0}><span style={{ width: `${update.percent ?? 0}%` }} /></div>
+          ) : null}
+          {update.phase === "available" && window.fpsCheck ? (
+            <button className="scan-btn" type="button" onClick={() => void window.fpsCheck?.downloadUpdate()}>Descargar</button>
+          ) : null}
+          {update.phase === "ready" && window.fpsCheck ? (
+            <button className="scan-btn" type="button" onClick={() => void window.fpsCheck?.installUpdate()}>Reiniciar e instalar</button>
+          ) : null}
+        </section>
+      ) : null}
       {browserDemo && !preview ? (
         <p className="banner">Estás en el navegador: esta ficha es de ejemplo. En la app de Windows el botón lee tu hardware de verdad.</p>
       ) : null}

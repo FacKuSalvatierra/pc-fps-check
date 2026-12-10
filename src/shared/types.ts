@@ -62,8 +62,13 @@ export interface EstimateInput {
   gpuModel: string;
   ramGb: number;
   vramGb: number | null;
+  /** La VRAM es memoria compartida con la RAM. No se usa para reprobar requisitos. */
+  vramShared?: boolean;
   hasSsd: boolean;
   display?: Resolution | null;
+  cpuCores?: number;
+  cpuThreads?: number;
+  cpuGhz?: number | null;
   cpuId?: string | null;
   gpuId?: string | null;
   requirementCpuId?: string | null;
@@ -86,7 +91,7 @@ export interface PartMatch {
   query: string;
   entryId: string | null;
   entryName: string | null;
-  confidence: "exact" | "fuzzy" | "none" | "manual";
+  confidence: "exact" | "fuzzy" | "none" | "manual" | "approx";
   suggestions: { id: string; name: string }[];
 }
 
@@ -110,6 +115,7 @@ export interface EstimateResult {
   cells: FpsCell[];
   warnings: EstimateWarning[];
   anchorNote: string;
+  laptop: boolean;
   compared: {
     minCpu: string | null;
     minGpu: string | null;

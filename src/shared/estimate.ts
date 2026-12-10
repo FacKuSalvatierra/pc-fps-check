@@ -1,4 +1,4 @@
-import { matchCpu, matchGpu, matchNamedGpus, median } from "./match";
+import { ensureUserCpu, ensureUserGpu, matchCpu, matchNamedGpus, median, type MatchResult } from "./match";
 import type {
   Bottleneck,
   CpuEntry,
@@ -91,7 +91,7 @@ function blend(gpuRatio: number, cpuRatio: number, resolution: Resolution): numb
   return 1 / (weight / gpu + (1 - weight) / cpu);
 }
 
-function toMatch(query: string, result: ReturnType<typeof matchGpu> | ReturnType<typeof matchCpu>): PartMatch {
+function toMatch(query: string, result: MatchResult<CpuEntry | GpuEntry>): PartMatch {
   return {
     query,
     entryId: result.entry?.id ?? null,
@@ -153,6 +153,7 @@ function emptyResult(partial: Pick<EstimateResult, "cpu" | "gpu" | "needsCpuPick
     suggested: null,
     cells: [],
     compared: { minCpu: null, minGpu: null, recCpu: null, recGpu: null, cpuRatio: null, gpuRatio: null },
+    laptop: false,
     ...partial,
   };
 }
@@ -186,19 +187,38 @@ function vramState(userGb: number | null, needed: number): VramState {
 
 export function estimate(input: EstimateInput): EstimateResult {
   const tuning = input.tuning ?? DEFAULT_TUNING;
-  const cpuMatch = matchCpu(input.cpuModel, input.cpuId);
-  const gpuMatch = matchGpu(input.gpuModel, input.gpuId);
+  const cpuMatch = ensureUserCpu(input.cpuModel, input.cpuId, {
+    cores: input.cpuCores,
+    threads: input.cpuThreads,
+    ghz: input.cpuGhz,
+  });
+  const gpuMatch = ensureUserGpu(input.gpuModel, input.cpuModel, input.gpuId);
   const warnings: EstimateWarning[] = [];
   const cpuPart = toMatch(input.cpuModel, cpuMatch);
   const gpuPart = toMatch(input.gpuModel, gpuMatch);
 
-  if (cpuMatch.confidence === "fuzzy" && cpuMatch.entry) {
+  if (cpuMatch.confidence === "approx" && cpuMatch.entry) {
+    warnings.push({
+      code: "cpu-approx",
+      text: "Estimación aproximada del procesador: no estaba en la tabla y el puntaje sale de la generación, los núcleos y el reloj.",
+    });
+  } else if (cpuMatch.confidence === "fuzzy" && cpuMatch.entry) {
     warnings.push({
       code: "cpu-fuzzy",
       text: `No está tu procesador exacto. Usamos ${cpuMatch.entry.name} como el más parecido.`,
     });
   }
-  if (gpuMatch.confidence === "fuzzy" && gpuMatch.entry) {
+  if (gpuMatch.confidence === "approx" && gpuMatch.entry) {
+    warnings.push({
+      code: "gpu-approx",
+      text: "Estimación aproximada de la placa: no estaba en la tabla y el puntaje sale de la serie o de la generación.",
+    });
+  } else if (gpuMatch.entry?.signature === "uhd xe 48" && gpuMatch.confidence === "fuzzy") {
+    warnings.push({
+      code: "gpu-approx",
+      text: "Estimación aproximada: la UHD sin número, en este Core de 11ª gen, es la gráfica Xe de 48 EU.",
+    });
+  } else if (gpuMatch.confidence === "fuzzy" && gpuMatch.entry) {
     warnings.push({
       code: "gpu-fuzzy",
       text: `No está tu placa exacta. Usamos ${gpuMatch.entry.name} como la más parecida.`,
@@ -302,7 +322,7 @@ export function estimate(input: EstimateInput): EstimateResult {
       if (tuning.cpuRelief) raw *= cpuRatio < gpuRatio ? 1.1 : 1.03;
       if (ramCritical) raw *= tuning.textureRelief ? 0.62 : 0.48;
       else if (recRam != null && input.ramGb < recRam) raw *= 0.9;
-      const state = vramState(input.vramGb, needed);
+      const state = vramState(input.vramShared ? null : input.vramGb, needed);
       if (state === "insuficiente") raw *= 0.62;
       else if (state === "justa") raw *= 0.9;
       const fps = clamp(Math.round(raw), 1, 360);
@@ -380,7 +400,7 @@ export function estimate(input: EstimateInput): EstimateResult {
   let bottleneck: Bottleneck = "equilibrado";
   const minVram = input.requirements.minimum?.vramGb ?? (minimum.gpu && minimum.gpu.vramGb > 0 ? minimum.gpu.vramGb : null);
   if (ramCritical) bottleneck = "ram";
-  else if (minVram != null && input.vramGb != null && input.vramGb > 0 && input.vramGb < minVram) bottleneck = "vram";
+  else if (!input.vramShared && minVram != null && input.vramGb != null && input.vramGb > 0 && input.vramGb < minVram) bottleneck = "vram";
   else if (cpuRatio < 1 && cpuRatio < gpuRatio * 0.85) bottleneck = "cpu";
   else if (gpuRatio < 1 && gpuRatio < cpuRatio * 0.85) bottleneck = "gpu";
 
@@ -399,6 +419,7 @@ export function estimate(input: EstimateInput): EstimateResult {
     cells,
     warnings,
     anchorNote: anchor.note,
+    laptop: userCpu.form === "laptop" || userGpu.form === "laptop",
     compared: {
       minCpu: minimum.cpuLabel,
       minGpu: minimum.gpuLabel,

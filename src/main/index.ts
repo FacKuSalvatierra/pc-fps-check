@@ -3,6 +3,7 @@ import path from "node:path";
 import { addHistory, clearHistory, readHistory } from "./history";
 import { detectHardware } from "./hardware";
 import { getGame, searchGames } from "./steam";
+import { checkForUpdatesSilently, setupUpdates } from "./updates";
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
@@ -38,6 +39,9 @@ function createWindow(): BrowserWindow {
 app.setName("FPS Check");
 app.setAppUserModelId("com.fackusalvatierra.fpscheck");
 
+let mainWindow: BrowserWindow | null = null;
+setupUpdates(() => mainWindow);
+
 app.whenReady().then(() => {
   ipcMain.handle("hardware:detect", () => detectHardware());
   ipcMain.handle("games:search", (_event, query: unknown) => searchGames(typeof query === "string" ? query : ""));
@@ -47,6 +51,8 @@ app.whenReady().then(() => {
   ipcMain.handle("history:clear", () => clearHistory());
 
   const win = createWindow();
+  mainWindow = win;
+  win.webContents.on("did-finish-load", () => checkForUpdatesSilently());
   app.on("second-instance", () => {
     if (win.isMinimized()) win.restore();
     win.focus();

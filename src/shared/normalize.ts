@@ -9,6 +9,20 @@ export function normalize(value: string): string {
     .trim();
 }
 
+/** Limpia el texto crudo de WMI antes de buscar el modelo. */
+export function cleanHardwareName(value: string): string {
+  const stripped = value
+    .replace(/\(r\)|\(tm\)/gi, " ")
+    .replace(/[®™]/g, " ")
+    .replace(/\bwith\s+radeon\s+graphics\b/gi, " ")
+    .replace(/\bcpu\s*@\s*[\d.,]+\s*ghz\b/gi, " ")
+    .replace(/@\s*[\d.,]+\s*ghz\b/gi, " ");
+  let text = normalize(stripped);
+  text = text.replace(/\bgen\b/g, " ");
+  text = text.replace(/\b(intel|amd|nvidia)(?:\s+\1)+\b/g, "$1");
+  return text.replace(/\s+/g, " ").trim();
+}
+
 export function numbersOf(value: string): string {
   return (value.match(/\d+/g) ?? []).join(",");
 }
