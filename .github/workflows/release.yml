@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Empaquetar FPS Check
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Resolver tag
+        id: tag
+        shell: bash
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "name=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: FPS Check ${{ steps.tag.outputs.name }}
+          generate_release_notes: true
+          files: release/*.exe
+          body: |
+            Instalador y versión portable de FPS Check para Windows 11.
+
+            El .exe no está firmado. Si SmartScreen dice que Windows protegió tu PC, elegí **Más información** y después **Ejecutar de todas formas**.
+
+            - `FPS-Check-Setup-x.y.z.exe` instala la app y crea el acceso directo FPS Check.
+            - `FPS-Check-Portable-x.y.z.exe` se abre sin instalar.
