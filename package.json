@@ -1,6 +1,6 @@
 {
   "name": "fps-check",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "FPS Check estima cómo corre un juego en tu PC con Windows",
   "author": "FacKuSalvatierra",
   "license": "MIT",
@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource/chakra-petch": "^5.3.1",
     "@fontsource/outfit": "^5.3.1",
+    "electron-updater": "^6.8.11",
     "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -47,11 +48,26 @@
       "package.json"
     ],
     "asar": true,
+    "publish": {
+      "provider": "github",
+      "owner": "FacKuSalvatierra",
+      "repo": "pc-fps-check"
+    },
     "win": {
       "icon": "build/icon.ico",
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {

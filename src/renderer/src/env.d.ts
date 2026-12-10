@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import type { GameDetails, GameSummary, HardwareProfile, HistoryEntry } from "@shared/types";
+import type { UpdateSnapshot } from "@shared/updateFeed";
 
 export interface FpsCheckApi {
   detectHardware(): Promise<HardwareProfile>;
@@ -9,6 +10,11 @@ export interface FpsCheckApi {
   getHistory(): Promise<HistoryEntry[]>;
   addHistory(entry: HistoryEntry): Promise<HistoryEntry[]>;
   clearHistory(): Promise<void>;
+  getUpdate(): Promise<UpdateSnapshot & { portable: boolean; packaged: boolean }>;
+  checkForUpdates(): Promise<UpdateSnapshot>;
+  downloadUpdate(): Promise<void>;
+  installUpdate(): Promise<void>;
+  onUpdate(callback: (snapshot: UpdateSnapshot) => void): void;
 }
 
 declare global {

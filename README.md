@@ -10,8 +10,10 @@ No es un benchmark. No mide los FPS reales: compara tu CPU y tu placa contra los
 
 La app no se compila en tu máquina. Bajá el ejecutable desde [Releases](https://github.com/FacKuSalvatierra/pc-fps-check/releases).
 
-- **FPS-Check-Setup-0.1.0.exe**: instalador. Crea el acceso directo **FPS Check** en el menú Inicio y en el escritorio.
-- **FPS-Check-Portable-0.1.0.exe**: no instala nada. Lo abrís y listo.
+- **FPS-Check-Setup-0.1.1.exe**: instalador. Crea el acceso directo **FPS Check** en el menú Inicio y en el escritorio. A partir de esta versión, **Buscar actualizaciones** baja la siguiente sola.
+- **FPS-Check-Portable-0.1.1.exe**: no instala nada. El portable no se actualiza solo: cuando salga otra versión, bajala de la misma página.
+
+Si todavía tenés la 0.1.0, esta vez hay que bajar el instalador a mano. Las siguientes las ofrece la app.
 
 El `.exe` no está firmado. Windows va a mostrar SmartScreen:
 
@@ -28,6 +30,7 @@ Eso es normal en una app sin certificado. El código y el workflow que arma el `
 3. El semáforo y el rango de FPS son la lectura principal. Abajo están los FPS estimados en 1080p, 1440p y 4K, y los requisitos.
 4. Si da amarillo o rojo, la app lista ajustes concretos (sombras, texturas, escalado DLSS/FSR/XeSS, ray tracing, distancia de dibujado) y muestra el semáforo de después. En verde, si hay margen, propone subir un escalón.
 5. Los juegos que ya chequeaste quedan en el historial.
+6. **Buscar actualizaciones** muestra la versión actual. Si hay una release nueva, ves las notas, una barra de descarga y **Reiniciar e instalar**. Al abrir, la app instalada también mira sola y deja un aviso chico. El feed es este repo (`build.publish` en `package.json`): GitHub, sin token.
 
 ![Resumen de Mi PC](docs/previews/mi-pc.png)
 
@@ -73,7 +76,8 @@ En Counter-Strike 2, Valve no nombra una placa. Para poder comparar usamos una G
 - El ray tracing se asume apagado. Si lo prendés, el número de la app deja de valer.
 - Algunas fichas de Steam vienen vacías o como imagen. En ese caso se usa la lista incluida o te pedimos el modelo más cercano.
 - La VRAM y los Hz a veces no los informa el driver. La app lo dice en vez de adivinar.
-- Una notebook con el mismo nombre de placa rinde menos. Si el modelo dice Laptop, usamos esa entrada.
+- Una notebook con el mismo nombre de placa rinde menos. Si el modelo dice Laptop o Max-Q, usamos esa entrada. Si Windows no pone número (por ejemplo "Intel UHD Graphics" en un i3-1115G4), se estima la variante y se avisa con "estimación aproximada".
+- La VRAM de una gráfica integrada se muestra como memoria compartida y no se usa para dar por perdido el juego.
 - El ejecutable no está firmado: SmartScreen va a pedir el paso de **Más información**.
 
 ## Desarrollo

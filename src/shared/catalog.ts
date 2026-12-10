@@ -1,4 +1,7 @@
+import { CPU_BOOST, EXTRA_CPUS, EXTRA_GPUS } from "./extraHardware";
 import type { CpuEntry, CpuVendor, GpuEntry, PartForm, Vendor } from "./types";
+
+export { CPU_BOOST };
 
 type GpuRow = [string, string, number, number] | [string, string, number, number, PartForm];
 type CpuRow = [string, string, number] | [string, string, number, "desktop" | "laptop"];
@@ -33,7 +36,7 @@ function cpus(vendor: CpuVendor, rows: CpuRow[]): CpuEntry[] {
   });
 }
 
-export const GPUS: GpuEntry[] = [
+const BASE_GPUS: GpuEntry[] = [
   ...gpus("nvidia", [
     ["gt 710", "GeForce GT 710", 4, 1],
     ["gt 730", "GeForce GT 730", 8, 2],
@@ -170,7 +173,7 @@ export const GPUS: GpuEntry[] = [
   ]),
 ];
 
-export const CPUS: CpuEntry[] = [
+const BASE_CPUS: CpuEntry[] = [
   ...cpus("intel", [
     ["i3 530", "Core i3-530", 11],
     ["i3 540", "Core i3-540", 12],
@@ -269,6 +272,18 @@ export const CPUS: CpuEntry[] = [
     ["ryzen 9 9950x", "Ryzen 9 9950X", 224],
   ]),
 ];
+
+function dedupe<T extends { signature: string }>(entries: T[]): T[] {
+  const seen = new Set<string>();
+  return entries.filter((entry) => {
+    if (seen.has(entry.signature)) return false;
+    seen.add(entry.signature);
+    return true;
+  });
+}
+
+export const GPUS: GpuEntry[] = dedupe([...BASE_GPUS, ...EXTRA_GPUS]);
+export const CPUS: CpuEntry[] = dedupe([...BASE_CPUS, ...EXTRA_CPUS]);
 
 const gpuBySig = new Map(GPUS.map((entry) => [entry.signature, entry]));
 const cpuBySig = new Map(CPUS.map((entry) => [entry.signature, entry]));

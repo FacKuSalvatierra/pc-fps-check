@@ -143,7 +143,9 @@ export function buildSettings(
     settings.push({
       id: "draw",
       title: "Bajá la distancia de dibujado y el detalle de objetos",
-      detail: "Eso alivia al procesador. Bajar la resolución, en cambio, casi no lo ayuda.",
+        detail: bottleneck === "cpu"
+          ? "Eso alivia al procesador. En una de escritorio, bajar la resolución casi no lo ayuda."
+          : "Si el juego también está justo de CPU, menos distancia de dibujado lo alivia.",
       impact: bottleneck === "cpu" ? "alto" : "medio",
     });
     settings.push({
@@ -171,6 +173,29 @@ export function buildSettings(
       detail: "Si el monitor es 1440p o 4K, forzá 1080p en el juego o usá el escalado para no renderizar tantos píxeles.",
       impact: "alto",
     });
+  }
+
+  if (result.laptop) {
+    settings.unshift(
+      {
+        id: "charger",
+        title: "Conectá el cargador",
+        detail: "Con batería la notebook baja los relojes de la CPU y de la gráfica. Jugá enchufado.",
+        impact: "alto",
+      },
+      {
+        id: "power",
+        title: "Plan de energía: Alto rendimiento",
+        detail: "En Windows dejá el plan en Alto rendimiento y desactivá el ahorro de batería mientras jugás.",
+        impact: "medio",
+      },
+      {
+        id: "res720",
+        title: "Bajá la resolución a 720p",
+        detail: "En una notebook, 1080p suele ser demasiado. 720p en bajo es lo que más FPS devuelve.",
+        impact: "alto",
+      },
+    );
   }
 
   return settings;

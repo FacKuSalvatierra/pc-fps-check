@@ -78,11 +78,12 @@ describe("estimación", () => {
     expect(result.warnings.some((warning) => warning.code === "ssd")).toBe(true);
   });
 
-  it("pide elegir el modelo si el hardware no está en la tabla", () => {
+  it("si la placa no está en la tabla, igual estima y lo marca como aproximado", () => {
     const result = estimate({ ...high, gpuModel: "Aceleradora Genérica 9000" });
-    expect(result.ok).toBe(false);
-    expect(result.needsGpuPick).toBe(true);
-    expect(result.gpu.suggestions.length).toBeGreaterThan(0);
+    expect(result.ok).toBe(true);
+    expect(result.needsGpuPick).toBe(false);
+    expect(result.gpu.confidence).toBe("approx");
+    expect(result.warnings.some((warning) => warning.code === "gpu-approx")).toBe(true);
   });
 
   it("un integrated viejo corre Valorant y no Cyberpunk", () => {

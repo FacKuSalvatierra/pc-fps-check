@@ -9,6 +9,8 @@ import {
   MemoryStick,
   Monitor,
   MonitorDown,
+  Plug,
+  Zap,
   Ratio,
   Scaling,
   ScanLine,
@@ -19,6 +21,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cellLabel, fpsLabel, PRESETS, presetName, RESOLUTIONS, resolutionName } from "@shared/estimate";
+import { cpuDisplayName, gpuDisplayName, isSharedGraphics, knownBoostGhz, sharedMemoryGb } from "@shared/match";
 import { CPUS, GPUS } from "@shared/catalog";
 import { POPULAR_KEYS, toSummary, bundledGames } from "@shared/games";
 import type {
@@ -75,6 +78,9 @@ const ADVICE_ICONS: Record<string, typeof Scaling> = {
   cap: Timer,
   ram: MemoryStick,
   resolution: MonitorDown,
+  charger: Plug,
+  power: Zap,
+  res720: MonitorDown,
 };
 
 export function LogoMark({ size = 40 }: { size?: number }) {
@@ -170,7 +176,16 @@ export function HardwarePanel({
   onClearHistory: () => void;
 }) {
   const gpu = hardware.gpus[hardware.primaryGpuIndex];
-  const clocks = [ghz(hardware.cpu.baseGhz), hardware.cpu.boostGhz ? `hasta ${ghz(hardware.cpu.boostGhz)}` : null].filter(Boolean);
+  const knownBoost = knownBoostGhz(hardware.cpu.model);
+  const detectedBoost = hardware.cpu.boostGhz;
+  const base = hardware.cpu.baseGhz;
+  const boost = knownBoost && (detectedBoost == null || (base != null && detectedBoost <= base + 0.15)) ? knownBoost : detectedBoost;
+  const clocks = [ghz(base), boost && (base == null || boost > base + 0.05) ? `hasta ${ghz(boost)}` : null].filter(Boolean);
+  const memoryLabel = gpu && isSharedGraphics(gpu.dedicated, gpu.vramMb)
+    ? `Memoria compartida (hasta ${sharedMemoryGb(hardware.ram.totalGb)} GB)`
+    : gpu?.vramMb
+      ? `${(gpu.vramMb / 1024).toLocaleString("es-AR", { maximumFractionDigits: 1 })} GB de VRAM`
+      : "VRAM no informada";
   return (
     <aside className="panel">
       <h2>Mi PC</h2>
@@ -178,16 +193,16 @@ export function HardwarePanel({
         <article className="hw-card">
           <div className="hw-icon"><Cpu size={18} /></div>
           <div>
-            <strong>{hardware.cpu.model || "Procesador no detectado"}</strong>
+            <strong>{cpuDisplayName(hardware.cpu.model)}</strong>
             <span>{hardware.cpu.cores} núcleos / {hardware.cpu.threads} hilos{clocks.length ? ` · ${clocks.join(" · ")}` : ""}</span>
           </div>
         </article>
         <article className="hw-card">
           <div className="hw-icon"><Gpu size={18} /></div>
           <div>
-            <strong>{gpu?.model || "Sin placa detectada"}</strong>
+            <strong>{gpu ? gpuDisplayName(gpu.model, hardware.cpu.model) : "Sin placa detectada"}</strong>
             <span>
-              {gpu?.vramMb ? `${(gpu.vramMb / 1024).toLocaleString("es-AR", { maximumFractionDigits: 1 })} GB de VRAM` : "VRAM no informada"}
+              {memoryLabel}
               {hardware.gpus.length > 1 ? ` · ${hardware.gpus.length} placas, usamos la dedicada` : ""}
             </span>
             {gpu?.dedicated ? <em className="tag">Dedicada</em> : null}
